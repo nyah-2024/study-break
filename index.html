@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Break Calculator</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #15161c; color: #eee; max-width: 860px; margin: 30px auto; padding: 0 16px; display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  main { flex: 1; min-width: 300px; }
+  aside { width: 260px; background: #22242e; border-radius: 10px; padding: 14px; position: sticky; top: 16px; }
+  #screen { background: #111; border-radius: 6px; padding: 12px; font-size: 26px; text-align: right; overflow-x: auto; margin-bottom: 8px; }
+  #keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #keys button { font-size: 18px; padding: 12px 0; background: #3a3d4a; }
+  #keys button.op { background: #7c6cf2; }
+  #keys .wide { grid-column: span 2; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 14px; }
+  input { width: 90px; padding: 8px; font-size: 18px; border-radius: 6px; border: 1px solid #555; background: #222; color: #eee; }
+  button { padding: 10px 14px; border: 0; border-radius: 6px; background: #7c6cf2; color: white; cursor: pointer; }
+  #result { font-size: 20px; margin: 18px 0; min-height: 1em; }
+  h2 { border-bottom: 2px solid #7c6cf2; padding-bottom: 4px; }
+  h3 { color: #b4aaff; }
+  .day { font-weight: bold; margin: 12px 0 4px; border-left: 4px solid #7c6cf2; padding-left: 8px; }
+  .entry { background: #22242e; border-radius: 8px; padding: 10px 14px; margin: 8px 0; position: relative; }
+  .entry h4 { margin: 0 0 6px; }
+  .entry p { margin: 2px 0; }
+  .entry button { position: absolute; top: 8px; right: 8px; padding: 4px 8px; background: #444; }
+</style>
+</head>
+<body>
+<main>
+<h1>Study Break Calculator</h1>
+<p>Type how long you studied, then press Enter.</p>
+
+<form id="form">
+  <label>Hours <input id="h" type="number" min="0" step="1" placeholder="0"></label>
+  <label>Minutes <input id="m" type="number" min="0" step="1" placeholder="0"></label>
+  <label>Seconds <input id="s" type="number" min="0" step="1" placeholder="0"></label>
+  <button type="submit">Calculate &amp; Save</button>
+</form>
+
+<div id="result"></div>
+<div id="history"></div>
+</main>
+
+<aside>
+  <h3 style="margin-top:0">Calculator</h3>
+  <div id="screen">0</div>
+  <div id="keys">
+    <button type="button">C</button>
+    <button type="button">⌫</button>
+    <button type="button">%</button>
+    <button type="button" class="op">÷</button>
+    <button type="button">7</button>
+    <button type="button">8</button>
+    <button type="button">9</button>
+    <button type="button" class="op">×</button>
+    <button type="button">4</button>
+    <button type="button">5</button>
+    <button type="button">6</button>
+    <button type="button" class="op">−</button>
+    <button type="button">1</button>
+    <button type="button">2</button>
+    <button type="button">3</button>
+    <button type="button" class="op">+</button>
+    <button type="button" class="wide">0</button>
+    <button type="button">.</button>
+    <button type="button" class="op">=</button>
+  </div>
+</aside>
+
+<script>
+const KEY = "studyBreaks";
+let entries = [];
+try { entries = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(entries)); }
+  catch (e) { document.getElementById("result").textContent += " (Could not save in this browser.)"; }
+}
+
+function format(total) {
+  const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+  return h + "h " + m + "m " + s + "s";
+}
+
+// Weeks run Sunday to Saturday inside each month
+function weekOfMonth(d) {
+  const firstDay = new Date(d.getFullYear(), d.getMonth(), 1).getDay();
+  return Math.ceil((d.getDate() + firstDay) / 7);
+}
+
+function add(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function show() {
+  const box = document.getElementById("history");
+  box.innerHTML = "";
+  let lastMonth = "", lastWeek = "", lastDay = "";
+  [...entries].sort((a, b) => b.time - a.time).forEach(e => {
+    const d = new Date(e.time);
+    const month = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const week = month + " week " + weekOfMonth(d);
+    if (month !== lastMonth) { add("h2", month, box); lastMonth = month; }
+    if (week !== lastWeek) { add("h3", "Week " + weekOfMonth(d), box); lastWeek = week; }
+    const day = d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+    if (day !== lastDay) { add("div", day, box).className = "day"; lastDay = day; }
+    const card = add("div", "", box);
+    card.className = "entry";
+    add("h4", d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }), card);
+    add("p", "Studied: " + format(e.studied), card);
+    add("p", "Break: " + format(Math.floor(e.studied / 5)), card);
+    const del = add("button", "Delete", card);
+    del.onclick = () => {
+      if (confirm("Delete this entry?")) { entries = entries.filter(x => x !== e); save(); show(); }
+    };
+  });
+}
+
+document.getElementById("form").addEventListener("submit", event => {
+  event.preventDefault();
+  const num = id => Math.floor(Number(document.getElementById(id).value) || 0);
+  const studied = num("h") * 3600 + num("m") * 60 + num("s");
+  const result = document.getElementById("result");
+  if (studied <= 0) { result.textContent = "Enter a study time first."; return; }
+  result.textContent = "Take a break for " + format(Math.floor(studied / 5)) + ".";
+  entries.push({ time: Date.now(), studied: studied });
+  save();
+  show();
+  event.target.reset();
+});
+
+show();
+
+// Normal calculator (works left to right, like a basic handheld one)
+let current = "0", previous = null, operator = null, fresh = false;
+const screen = document.getElementById("screen");
+
+function compute(a, b, op) {
+  if (op === "+") return a + b;
+  if (op === "−") return a - b;
+  if (op === "×") return a * b;
+  return b === 0 ? NaN : a / b;
+}
+function tidy(n) { return Number.isFinite(n) ? String(Number(n.toPrecision(12))) : "Error"; }
+
+function press(k) {
+  if (current === "Error" && k !== "C") return;
+  if (/^[0-9.]$/.test(k)) {
+    if (fresh) { current = "0"; fresh = false; }
+    if (k === "." && current.includes(".")) return;
+    current = current === "0" && k !== "." ? k : current + k;
+  } else if (k === "C") {
+    current = "0"; previous = null; operator = null; fresh = false;
+  } else if (k === "⌫") {
+    if (!fresh) current = current.slice(0, -1) || "0";
+  } else if (k === "%") {
+    current = tidy(Number(current) / 100); fresh = false;
+  } else {
+    if (operator && !fresh) current = tidy(compute(previous, Number(current), operator));
+    else if (operator && k === "=") current = tidy(compute(previous, Number(current), operator));
+    previous = Number(current);
+    operator = k === "=" ? null : k;
+    fresh = true;
+  }
+  screen.textContent = current;
+}
+
+document.getElementById("keys").addEventListener("click", e => {
+  if (e.target.tagName === "BUTTON") press(e.target.textContent);
+});
+</script>
+</body>
+</html>
